@@ -22,32 +22,25 @@
 **1.1. Снимок состояния ВМ**
 Перед началом работы сделан снимок состояния ВМ (откат к нему нужен для проверки скрипта «без Docker» в Части 6).
 
-> 📷 **НУЖЕН СКРИНШОТ:** снимок ВМ в VirtualBox (список снимков).
 
-![Часть 1: снимок ВМ](images/part1_snapshot.jpg)
+![Часть 1: снимок ВМ](<img width="1050" height="105" alt="image" src="https://github.com/user-attachments/assets/8ad5e40e-a792-4a19-8d87-fc4fa31502da" />
+)
 
 **1.2. Проброс портов и подключение по SSH**
-> 📷 **НУЖЕН СКРИНШОТ:** правила проброса портов в настройках сети ВМ (SSH 2221 → 22 и 8080 → 8080).
 
-![Часть 1: проброс портов](images/part1_ports.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** подключение к ВМ по SSH с основного компьютера (`ssh -p 2221 …@127.0.0.1`).
+![Часть 1: проброс портов]<img width="600" height="89" alt="image" src="https://github.com/user-attachments/assets/80908b1e-0ce2-47a3-9fa8-9cd70c686278" />
+)
 
-![Часть 1: SSH](images/part1_ssh.jpg)
 
-**1.3. Установка Docker Engine из официального репозитория**
-Установка выполнена по инструкции https://docs.docker.com/engine/install/debian/ (раздел «Install using the apt repository»): подключён репозиторий Docker и ключ, затем установлены пакеты `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`.
 
-> 📷 **НУЖЕН СКРИНШОТ:** подключение репозитория и установка пакетов (`apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`).
+![Часть 1: SSH](<img width="831" height="31" alt="image" src="https://github.com/user-attachments/assets/c5c9b5e6-10b7-4f97-9bdc-6d4fd12b3901" />
+)
 
-![Часть 1: установка](images/part1_install.jpg)
 
-**1.4. Проверка службы**
-> 📷 **НУЖЕН СКРИНШОТ:** `systemctl status docker` (служба `active (running)`).
 
-![Часть 1: systemctl status docker](images/part1_status.jpg)
 
-**1.5. Тестовый контейнер hello-world**
+**1.3. Тестовый контейнер hello-world**
 Команда `docker run hello-world`: контейнер запустился, выведено приветствие «Hello from Docker!» и сообщение о том, что установка работает правильно (при запуске дважды в списке контейнеров появились два остановленных контейнера hello-world со случайными именами `vigorous_vaughan` и `optimistic_shockley`).
 
 ![Часть 1: hello-world](images/part1_hello.jpg)
