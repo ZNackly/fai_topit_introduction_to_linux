@@ -683,28 +683,170 @@ sudo docker inspect wp_db | grep -i memory
 
 В лог записывается версия формата отчёта **v5**.
 
-**6.1. Код скрипта (новый раздел и изменённые части)**
-Фрагмент проверки Docker в блоке сбора данных. Полученный вывод передаётся существующему механизму формирования отчёта (`write_section`):
+**6.1. Код скрипта **
 
 ```bash
-if ! command -v docker >/dev/null 2>&1; then
-    echo "Docker не установлен"
-elif ! systemctl is-active --quiet docker; then
-    echo "Docker установлен, служба не запущена"
-else
-    echo "Версия клиента: $(docker version --format '{{.Client.Version}}')"
-    echo "Версия сервера: $(docker version --format '{{.Server.Version}}')"
+#!/bin/bash
 
-    echo "Образы:"
-    docker images --format '{{.Repository}} {{.Tag}} {{.ID}} {{.Size}}'
+REPORT_FILE="PASSPORT/inventory.txt"
+LOG_FILE="PASSPORT/log/report.log"
+TMP_DIR=""
 
-    echo "Запущенные контейнеры:"
-    if [ -z "$(docker ps -q)" ]; then
-        echo "Запущенных контейнеров нет"
+usage() {
+    echo "Usage: $0 [output_file]"
+    exit 0
+}
+
+die() {
+    echo "ERROR: $1" >&2
+    exit 1
+}
+
+check_privileges() {
+    if [ "$EUID" -ne 0 ]; then
+        die "This script must be run as root (use sudo)."
+    fi
+}
+
+check_tool() {
+    if ! command -v "$1" >/dev/null 2>&1; then
+        die "Required tool '$1' is not installed."
+    fi
+}
+
+write_section() {
+    echo "" >> "$REPORT_FILE"
+    echo "=== $1 ===" >> "$REPORT_FILE"
+}
+
+log_run() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG_FILE"
+}
+
+cleanup() {
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+
+if [ "$#" -gt 1 ]; then
+    die "Too many arguments."
+fi
+
+if [ "$#" -eq 1 ]; then
+    if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+        usage
+    fi
+    REPORT_FILE="$1"
+    LOG_FILE="$(dirname "$REPORT_FILE")/log/report.log"
+fi
+
+check_privileges
+check_tool "hostname"
+check_tool "uname"
+check_tool "date"
+check_tool "lsblk"
+check_tool "df"
+check_tool "systemctl"
+check_tool "mktemp"
+check_tool "mkdir"
+check_tool "rm"
+check_tool "cat"
+
+REPORT_DIR="$(dirname "$REPORT_FILE")"
+LOG_DIR="$(dirname "$LOG_FILE")"
+mkdir -p "$REPORT_DIR" "$LOG_DIR" "$REPORT_DIR/tmp" || die "Cannot create report directories."
+
+TMP_DIR="$(mktemp -d "$REPORT_DIR/tmp/run.XXXXXX")" || die "Cannot create temporary directory."
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+log_run "Started collecting system passport (format v5)"
+
+# Собираем данные системы во временные файлы.
+{
+    echo "Hostname: $(hostname)"
+    echo "Kernel: $(uname -r)"
+} > "$TMP_DIR/system.txt"
+
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS > "$TMP_DIR/disks.txt" 2>&1
+
+# Собираем данные LVM, если он используется.
+if command -v pvs >/dev/null 2>&1; then
+    PVS_LIST="$(pvs --noheadings -o pv_name 2>/dev/null)"
+    if [ -n "$PVS_LIST" ]; then
+        {
+            echo "--- PVS ---"
+            pvs
+            echo "--- VGS ---"
+            vgs
+            echo "--- LVS ---"
+            lvs
+        } > "$TMP_DIR/lvm.txt" 2>&1
     else
-        docker ps --format '{{.ID}} {{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
+        echo "LVM is not used" > "$TMP_DIR/lvm.txt"
+    fi
+else
+    echo "LVM is not used (lvm2 is not installed)" > "$TMP_DIR/lvm.txt"
+fi
+
+# Проверяем Docker и собираем его данные.
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker не установлен" > "$TMP_DIR/docker.txt"
+else
+    DOCKER_STATE="$(systemctl is-active docker 2>/dev/null)"
+
+    if [ "$DOCKER_STATE" != "active" ]; then
+        echo "Docker установлен, служба не запущена" > "$TMP_DIR/docker.txt"
+    else
+        {
+            echo "Client version: $(docker version --format '{{.Client.Version}}' 2>/dev/null)"
+            echo "Server version: $(docker version --format '{{.Server.Version}}' 2>/dev/null)"
+            echo
+            echo "--- IMAGES ---"
+            docker images --format '{{.Repository}} {{.Tag}} {{.ID}} {{.Size}}'
+            echo
+            echo "--- CONTAINERS ---"
+
+            if [ -z "$(docker ps -q 2>/dev/null)" ]; then
+                echo "Запущенных контейнеров нет"
+            else
+                docker ps --format '{{.ID}} {{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
+            fi
+        } > "$TMP_DIR/docker.txt" 2>&1
     fi
 fi
+
+df -hT > "$TMP_DIR/filesystems.txt" 2>&1
+
+# Формируем итоговый отчёт.
+{
+    echo "System Passport v5"
+    echo "Generated at: $(date)"
+} > "$REPORT_FILE"
+
+write_section "SYSTEM INFO"
+cat "$TMP_DIR/system.txt" >> "$REPORT_FILE"
+
+write_section "DISKS"
+cat "$TMP_DIR/disks.txt" >> "$REPORT_FILE"
+
+write_section "LVM"
+cat "$TMP_DIR/lvm.txt" >> "$REPORT_FILE"
+
+write_section "DOCKER"
+cat "$TMP_DIR/docker.txt" >> "$REPORT_FILE"
+
+write_section "FILESYSTEMS"
+cat "$TMP_DIR/filesystems.txt" >> "$REPORT_FILE"
+
+log_run "Finished collecting system passport (format v5)"
+
+echo "Done. Report saved to: $REPORT_FILE"
+echo "Log saved to: $LOG_FILE"
+
+
 ```
 
 **6.2. Состояние 1: Docker работает с контейнерами (после Части 5)**
