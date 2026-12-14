@@ -764,7 +764,6 @@ trap 'exit 143' TERM
 
 log_run "Started collecting system passport (format v5)"
 
-# Собираем данные системы во временные файлы.
 {
     echo "Hostname: $(hostname)"
     echo "Kernel: $(uname -r)"
@@ -772,7 +771,6 @@ log_run "Started collecting system passport (format v5)"
 
 lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS > "$TMP_DIR/disks.txt" 2>&1
 
-# Собираем данные LVM, если он используется.
 if command -v pvs >/dev/null 2>&1; then
     PVS_LIST="$(pvs --noheadings -o pv_name 2>/dev/null)"
     if [ -n "$PVS_LIST" ]; then
@@ -791,7 +789,6 @@ else
     echo "LVM is not used (lvm2 is not installed)" > "$TMP_DIR/lvm.txt"
 fi
 
-# Проверяем Docker и собираем его данные.
 if ! command -v docker >/dev/null 2>&1; then
     echo "Docker не установлен" > "$TMP_DIR/docker.txt"
 else
@@ -820,7 +817,7 @@ fi
 
 df -hT > "$TMP_DIR/filesystems.txt" 2>&1
 
-# Формируем итоговый отчёт.
+
 {
     echo "System Passport v5"
     echo "Generated at: $(date)"
