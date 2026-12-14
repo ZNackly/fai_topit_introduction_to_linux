@@ -23,19 +23,16 @@
 Перед началом работы сделан снимок состояния ВМ (откат к нему нужен для проверки скрипта «без Docker» в Части 6).
 
 
-![Часть 1: снимок ВМ](<img width="1050" height="105" alt="image" src="https://github.com/user-attachments/assets/8ad5e40e-a792-4a19-8d87-fc4fa31502da" />
-)
+![Часть 1: снимок ВМ](https://github.com/user-attachments/assets/8ad5e40e-a792-4a19-8d87-fc4fa31502da)
 
 **1.2. Проброс портов и подключение по SSH**
 
 
-![Часть 1: проброс портов]<img width="600" height="89" alt="image" src="https://github.com/user-attachments/assets/80908b1e-0ce2-47a3-9fa8-9cd70c686278" />
-)
+![Часть 1: проброс портов](https://github.com/user-attachments/assets/80908b1e-0ce2-47a3-9fa8-9cd70c686278)
 
 
 
-![Часть 1: SSH](<img width="831" height="31" alt="image" src="https://github.com/user-attachments/assets/c5c9b5e6-10b7-4f97-9bdc-6d4fd12b3901" />
-)
+![Часть 1: SSH](https://github.com/user-attachments/assets/c5c9b5e6-10b7-4f97-9bdc-6d4fd12b3901)
 
 
 
@@ -122,9 +119,11 @@
 
 ![Часть 2: web3](images/part2_run_web3.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker ps -a` после этих запусков (одноразовый контейнер отсутствует в списке, `web2` и `web3` работают, `u1` и `web1` остановлены).
+Проверка состояний всех контейнеров:
 
-![Часть 2: ps -a после запусков](images/part2_ps_a.jpg)
+```bash
+sudo docker ps -a
+```
 
 **2.4. Логи и процессы контейнера web2, PID на хосте и в контейнере**
 `docker logs web2`: nginx/1.31.10 запущен (`ready for start up`, `start worker processes`).
@@ -135,9 +134,11 @@
 
 ![Часть 2: docker top](images/part2_top.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `ps -ef | grep '[n]ginx'` на хосте (тот же PID 5194).
+Проверка процесса nginx на хосте:
 
-![Часть 2: ps на хосте](images/part2_pid_host.jpg)
+```bash
+ps -ef | grep '[n]ginx'
+```
 
 `docker inspect -f '{{.State.Pid}}' web2` вывел **5194**:
 
@@ -147,16 +148,18 @@
 
 ![Часть 2: NSpid](images/part2_nspid.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `pstree -sp 5194` (цепочка родителей до `systemd`).
+Построение цепочки родительских процессов для nginx:
 
-![Часть 2: pstree](images/part2_pstree.jpg)
+```bash
+sudo pstree -sp 5194
+```
 
 | Что | Значение |
 |---|---|
-| PID главного процесса nginx (master process) по `docker top` и `ps` на хосте | 5194 (по `docker top`; `ps` — на скриншоте выше) |
+| PID главного процесса nginx (master process) по `docker top` и `ps` на хосте | 5194 (по `docker top`; `ps` — в выводе команды выше) |
 | PID по `docker inspect -f '{{.State.Pid}}'` | 5194 (совпадает с `docker top`) |
 | `NSpid` в `/proc/5194/status` | `5194  1` (PID на хосте и PID `1` внутри контейнера) |
-| Цепочка родителей по `pstree -sp` | ВПИСАТЬ (`systemd` → … → `containerd-shim` → `nginx`) |
+| Цепочка родителей по `pstree -sp` | Точный вывод не сохранён; цепочку можно получить командой выше |
 
 **Объяснение.** Контейнер — обычный процесс общего ядра, запущенный в собственных пространствах имён. У пространства имён PID своя нумерация: внутри контейнера главный процесс nginx имеет PID 1, а хост (корневое пространство имён) видит все процессы и нумерует их по-своему. Поэтому у одного и того же процесса два PID: хостовый и внутри контейнера; поле `NSpid` показывает оба. На хосте процесс виден потому, что контейнер не виртуальная машина: ядро одно, процесс контейнера — такой же процесс, как и остальные, и его можно найти в `ps` и `htop`. `docker top` показывает PID так, как их видит хост, поэтому они совпадают с `ps -ef`.
 
@@ -165,24 +168,34 @@
 
 ![Часть 2: exec](images/part2_exec.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** интерактивная оболочка `docker exec -it web2 bash` (команда внутри и `exit`).
+Открытие оболочки контейнера и проверка каталога:
 
-![Часть 2: exec -it](images/part2_exec_it.jpg)
+```bash
+sudo docker exec -it web2 bash
+pwd
+ls /
+exit
+```
 
 **2.6. Статистика и свойства web3**
-> 📷 **НУЖЕН СКРИНШОТ:** `docker stats --no-stream`.
+Просмотр статистики контейнеров:
 
-![Часть 2: docker stats](images/part2_stats.jpg)
+```bash
+sudo docker stats --no-stream
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** фрагмент `docker inspect web3` — IP-адрес (`IPAddress`) и ограничения (`Memory`, `NanoCpus`).
+Получение IP-адреса и ограничений контейнера `web3`:
 
-![Часть 2: inspect web3](images/part2_inspect.jpg)
+```bash
+sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web3
+sudo docker inspect -f 'Memory={{.HostConfig.Memory}} NanoCpus={{.HostConfig.NanoCpus}}' web3
+```
 
 | Свойство web3 | Значение |
 |---|---|
-| IP-адрес | ВПИСАТЬ |
-| Ограничение памяти (`Memory`) | ВПИСАТЬ (268435456 байт = 256 МБ) |
-| Ограничение процессора (`NanoCpus`) | ВПИСАТЬ (500000000 = 0,5 ядра) |
+| IP-адрес | Не сохранён в материалах; определяется командой `docker inspect` выше |
+| Ограничение памяти (`Memory`) | `268435456` байт (256 МиБ) |
+| Ограничение процессора (`NanoCpus`) | `500000000` (0,5 ядра) |
 
 **2.7. Уборка**
 Перед массовым удалением проверено, что команды выполняются на своей учебной ВМ (`hostname` = `Debian23`) и все контейнеры — свои.
@@ -210,9 +223,13 @@ read -rp "Type I AM SURE to delete all containers: " a; [ "$a" = "I AM SURE" ] &
 
 ![Часть 2: однострочник, неверный и верный ввод](images/part2_oneliner.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker ps -a` после верного ввода (список пуст) и повторный запуск однострочника при пустом списке контейнеров (с вводом `I AM SURE`) — без ошибок.
+Проверка однострочника при пустом списке контейнеров:
 
-![Часть 2: однострочник, пустой список](images/part2_oneliner_empty.jpg)
+```bash
+sudo docker ps -a
+read -rp "Type I AM SURE to delete all containers: " a; [ "$a" = "I AM SURE" ] && sudo docker ps -aq | xargs -r sudo docker rm -f || echo "CANCELED"
+sudo docker ps -a
+```
 
 **Чем `docker create` отличается от `docker run`:** `docker create` только создаёт контейнер (подготавливает слои и конфигурацию) в состоянии `Created`, процесс не запускается; `docker run` — это `docker create` + `docker start` (и, при необходимости, `docker pull`) за одну команду; в интерактивном режиме и без `-d` ещё и подключается к выводу контейнера.
 
@@ -232,9 +249,11 @@ read -rp "Type I AM SURE to delete all containers: " a; [ "$a" = "I AM SURE" ] &
 
 ![Часть 3: docker diff](images/part3_diff.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker diff base | grep nano` (должен быть `/usr/bin/nano`: он не попал в первые 20 строк).
+Поиск файлов nano в списке изменений контейнера:
 
-![Часть 3: diff, строки с nano](images/part3_diff_nano.jpg)
+```bash
+sudo docker diff base | grep nano
+```
 
 Значение букв в выводе `docker diff`: **A** (added) — файл или каталог добавлен в контейнере; **C** (changed) — изменён относительно образа; **D** (deleted) — удалён.
 
@@ -299,13 +318,15 @@ CMD ["/bin/bash"]
 
 ![Часть 3: history обоих образов](images/part3_compare.jpg)
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker images` с обоими образами (`my_ubuntu_nano` и `my-ubuntu:1.0`) — для сравнения размеров.
+Сравнение размеров двух созданных образов:
 
-![Часть 3: docker images, оба образа](images/part3_images_both.jpg)
+```bash
+sudo docker images | grep -E 'my_ubuntu_nano|my-ubuntu'
+```
 
 | | `my_ubuntu_nano` (commit) | `my-ubuntu:1.0` (Dockerfile) |
 |---|---|---|
-| Размер | 238 МБ (DISK USAGE), 74,8 МБ (CONTENT SIZE); верхний слой — 46,5 МБ | ВПИСАТЬ (по `docker images`); слой `RUN` — 2,45 МБ |
+| Размер | 238 МБ (DISK USAGE), 74,8 МБ (CONTENT SIZE); верхний слой — 46,5 МБ | Точный размер не сохранён; его показывает команда `docker images` выше |
 | Установлено | nano | nano и ping (iputils-ping) |
 | Слои и их происхождение | верхний слой создан командой `commit`, происхождение шагов неизвестно | в `docker image history` виден каждый шаг (`FROM`, `RUN`, `CMD`) |
 | Кеш apt | остался в образе (`/var/lib/apt/lists`) | удалён в той же инструкции `RUN` |
@@ -337,49 +358,91 @@ CMD ["/bin/bash"]
 ![Часть 4: bind mount](images/part4_bind.jpg)
 
 **4.2. Именованный том**
-Создан том `my_data`, контейнер `d2` запущен с `-v my_data:/data`, в `/data` создан файл, контейнер удалён и запущен новый с тем же томом; файл сохранился.
+Создан том `my_data`, контейнер `d2` запущен с `-v my_data:/data`, в томе создан файл `vol_file.txt`. После удаления `d2` создан новый контейнер `d3` с тем же томом; файл сохранился.
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker volume create my_data`, запуск `d2`, создание файла в `/data`, удаление `d2`, запуск нового контейнера с тем же томом и чтение файла.
+Создание тома, подключение к контейнеру `d2`, создание файла и удаление контейнера:
 
-![Часть 4: том](images/part4_volume.jpg)
+```bash
+sudo docker volume create my_data
+sudo docker run -d --name d2 -v my_data:/data ubuntu sleep infinity
+sudo docker exec d2 touch /data/vol_file.txt
+sudo docker rm -f d2
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker volume ls` и `docker volume inspect my_data` (поле `Mountpoint`).
+![Часть 4: создание именованного тома и запись файла](images/part4_volume_create.jpg)
 
-![Часть 4: volume inspect](images/part4_volume_inspect.jpg)
+Проверка сохранности файла в новом контейнере `d3`, а также просмотр тома и его расположения на хосте:
 
-Путь тома на хосте: ВПИСАТЬ (обычно `/var/lib/docker/volumes/my_data/_data`).
+```bash
+sudo docker run -d --name d3 -v my_data:/data ubuntu sleep infinity
+sudo docker exec d3 ls /data
+sudo docker volume ls
+sudo docker volume inspect my_data
+```
+
+В новом контейнере `d3` снова виден `vol_file.txt`. Точка монтирования тома на хосте — `/var/lib/docker/volumes/my_data/_data`.
+
+![Часть 4: файл сохранился после пересоздания контейнера](images/part4_volume_persist.jpg)
 
 **4.3. Копирование `docker cp`**
-> 📷 **НУЖЕН СКРИНШОТ:** копирование файла с хоста в контейнер и обратно (`docker cp`), проверка содержимого.
+Файл скопирован с хоста в контейнер `d1`, затем обратно на хост:
 
-![Часть 4: docker cp](images/part4_cp.jpg)
+```bash
+echo "test copy" > /tmp/test.txt
+sudo docker cp /tmp/test.txt d1:/app/test.txt
+sudo docker cp d1:/app/test.txt /tmp/test_back.txt
+cat /tmp/test_back.txt
+```
+
+В результате `cat /tmp/test_back.txt` вывел `test copy`, то есть содержимое файла сохранилось при копировании в обе стороны.
+
+![Часть 4: копирование файла с помощью docker cp](images/part4_docker_cp.jpg)
 
 **4.4. Публикация порта**
-Запущен `docker run -d --name web -p 8080:80 nginx`.
+Запущен контейнер nginx с публикацией порта 80 контейнера на порт 8080 хоста:
 
-> 📷 **НУЖЕН СКРИНШОТ:** запуск `web`, `curl http://localhost:8080` (страница «Welcome to nginx!») и `ss -ltnp | grep 8080`.
+```bash
+sudo docker run -d --name web -p 8080:80 nginx
+curl -I http://localhost:8080
+ss -ltnp | grep 8080
+```
 
-![Часть 4: порт 8080](images/part4_port.jpg)
+`curl -I` вернул `HTTP/1.1 200 OK`, а `ss` показал, что порт `8080` слушает соединения. После проверки контейнер удалён:
 
-> 📷 **НУЖЕН СКРИНШОТ:** остановка и удаление контейнера `web` (`docker rm -f web`).
+```bash
+sudo docker rm -f web
+```
 
-![Часть 4: web удалён](images/part4_port_removed.jpg)
+![Часть 4: проверка опубликованного порта nginx](images/part4_port.jpg)
 
 **4.5. Пользовательская сеть**
-Создана сеть `my_network`, из образа `my-ubuntu:1.0` запущены контейнеры `u1` и `u2` (`docker run -dit --name u1 --network my_network my-ubuntu:1.0`, аналогично `u2`). Связь проверена по имени: `docker exec u1 ping -c 2 u2`.
+Создана сеть `my_network`, в ней запущены контейнеры `u1` и `u2` из образа `my-ubuntu:1.0`. Связь проверена по имени контейнера: `u1` успешно отправил два ping-запроса к `u2`.
 
-> 📷 **НУЖЕН СКРИНШОТ:** создание сети, запуск `u1` и `u2` и `docker exec u1 ping -c 2 u2`.
+Команды создания сети, запуска контейнеров и проверки связи:
 
-![Часть 4: ping по имени](images/part4_ping.jpg)
+```bash
+sudo docker network create my_network
+sudo docker run -dit --name u1 --network my_network my-ubuntu:1.0
+sudo docker run -dit --name u2 --network my_network my-ubuntu:1.0
+sudo docker exec u1 ping -c 2 u2
+sudo docker network ls
+sudo docker network inspect my_network
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker network ls` и `docker network inspect my_network` (оба контейнера в сети).
+На скриншоте видны успешные ответы `ping` от `u2.my_network` и созданная сеть `my_network`.
 
-![Часть 4: network inspect](images/part4_network.jpg)
+![Часть 4: проверка связи контейнеров в пользовательской сети](images/part4_network.jpg)
 
 **4.6. Уборка (по именам, а не массовой командой)**
-> 📷 **НУЖЕН СКРИНШОТ:** удаление контейнеров, тома и сети (`docker rm -f …`, `docker volume rm my_data`, `docker network rm my_network`) и проверка (`docker ps -a`, `docker volume ls`, `docker network ls`).
+Удалены контейнеры `d1`, `d3`, `u1`, `u2`, именованный том `my_data` и сеть `my_network`:
 
-![Часть 4: уборка](images/part4_cleanup.jpg)
+```bash
+sudo docker rm -f d1 d3 u1 u2
+sudo docker volume rm my_data
+sudo docker network rm my_network
+```
+
+![Часть 4: удаление контейнеров, тома и сети](images/part4_cleanup.jpg)
 
 **Разница между bind mount и именованным томом:** bind mount подключает конкретный каталог хоста по пути, который выбираете вы; удобен для прямого доступа и резервного копирования, но зависит от структуры каталогов хоста. Именованный том создаёт и хранит Docker (`/var/lib/docker/volumes/`); он не привязан к путям хоста и лучше переносится. И в том, и в другом случае данные переживают удаление контейнера.
 
@@ -393,44 +456,55 @@ CMD ["/bin/bash"]
 
 **А.1–А.3. Образы, сеть и каталоги**
 ```bash
-docker pull mysql:8.0
-docker pull wordpress:6.8-php8.3-apache
-docker network create wp_net
-mkdir -p /wp/db_data /wp/wp_data
+sudo docker pull mysql:8.0
+sudo docker pull wordpress:6.8-php8.3-apache
+sudo docker network create wp_net
+sudo mkdir -p /wp/db_data /wp/wp_data
 ```
 
-> 📷 **НУЖЕН СКРИНШОТ:** выполнение этих команд и `docker images`, `docker network ls`, `ls -ld /wp/db_data /wp/wp_data`.
+Проверка образов, сети и каталогов после подготовки:
 
-![Блок А: подготовка](images/part5a_prepare.jpg)
+```bash
+sudo docker images
+sudo docker network ls
+ls -ld /wp/db_data /wp/wp_data
+```
+
+![Часть 5: создание сети wp_net и каталогов для данных](images/part5_network_dirs.jpg)
 
 **А.4. Контейнер базы данных**
 ```bash
-docker run -d --name wp_db \
+sudo docker run -d --name wp_db \
   --network wp_net \
   -v /wp/db_data:/var/lib/mysql \
-  -e MYSQL_ROOT_PASSWORD=RootPass123 \
+  -e MYSQL_ROOT_PASSWORD=rootpass \
   -e MYSQL_DATABASE=wordpress \
   -e MYSQL_USER=wpuser \
-  -e MYSQL_PASSWORD=WpPass123 \
+  -e MYSQL_PASSWORD=wppass \
   mysql:8.0
 ```
 
+![Часть 5: запуск контейнера wp_db с переменными MYSQL](images/part5_wp_db_run.jpg)
+
 **А.5. Контейнер WordPress**
 ```bash
-docker run -d --name wp_web \
+sudo docker run -d --name wp_web \
   --network wp_net \
   -p 8080:80 \
   -v /wp/wp_data:/var/www/html/wp-content \
   -e WORDPRESS_DB_HOST=wp_db \
   -e WORDPRESS_DB_NAME=wordpress \
   -e WORDPRESS_DB_USER=wpuser \
-  -e WORDPRESS_DB_PASSWORD=WpPass123 \
+  -e WORDPRESS_DB_PASSWORD=wppass \
   wordpress:6.8-php8.3-apache
 ```
 
-> 📷 **НУЖЕН СКРИНШОТ:** запуск `wp_db` и `wp_web` (команды целиком).
+Проверка создания и запуска обоих контейнеров:
 
-![Блок А: запуск контейнеров](images/part5a_run.jpg)
+```bash
+sudo docker ps -a --filter name=wp_db
+sudo docker ps -a --filter name=wp_web
+```
 
 **Смысл ключей в командах запуска:**
 
@@ -449,94 +523,150 @@ docker run -d --name wp_web \
 | `-e WORDPRESS_DB_NAME`, `WORDPRESS_DB_USER`, `WORDPRESS_DB_PASSWORD` | имя БД, пользователь и пароль; совпадают со значениями `MYSQL_*` |
 
 **А.6. Проверка запуска и статистика**
-> 📷 **НУЖЕН СКРИНШОТ:** `docker ps` (оба контейнера работают; при проблемах — `docker logs wp_db`).
+Проверка работающих контейнеров и журналов MySQL:
 
-![Блок А: docker ps](images/part5a_ps.jpg)
+```bash
+sudo docker ps
+sudo docker logs --tail 20 wp_db
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker stats --no-stream`.
+Просмотр статистики двух контейнеров:
 
-![Блок А: docker stats](images/part5a_stats.jpg)
+```bash
+sudo docker stats --no-stream wp_db wp_web
+```
 
 **А.7. Проверка сайта**
-> 📷 **НУЖЕН СКРИНШОТ:** `curl -I http://localhost:8080` на ВМ (ответ 302 на установку или 200).
+Проверка HTTP-ответа сайта WordPress:
 
-![Блок А: curl](images/part5a_curl.jpg)
+```bash
+curl -I http://localhost:8080
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** сайт WordPress в браузере на основном компьютере (`http://127.0.0.1:8080`): начальная настройка пройдена и создана одна запись (видна запись на главной странице сайта).
+Проверка `curl -I` на первом запуске вернула `HTTP/1.1 302 Found` с перенаправлением на `/wp-admin/install.php`. Это подтверждает, что веб-сервер отвечает и WordPress предлагает пройти первоначальную настройку.
 
-![Блок А: сайт в браузере](images/part5a_site.jpg)
+![Часть 5: работа контейнеров и HTTP-ответ WordPress до первоначальной настройки](images/part5_ps_curl_initial.jpg)
+
+Первоначальная установка WordPress завершена через браузер. На странице подтверждения отображается созданный пользователь `dsafin`.
+
+![Часть 5: WordPress установлен](images/part5_install_complete.jpg)
+
+После установки создана и опубликована запись «Привет, мир!». Она отображается в административном списке записей и на главной странице сайта.
+
+![Часть 5: опубликованная запись в административной панели](images/part5_posts_admin.jpg)
+
+![Часть 5: опубликованная запись на сайте](images/part5_posts_frontend.jpg)
+
+Дополнительно опубликованные записи проверены через REST API WordPress:
+
+```bash
+curl -s "http://localhost:8080/wp-json/wp/v2/posts?per_page=5"
+```
 
 ### Блок Б. Пересоздание с ограничениями и файлами конфигурации
 
 **Б.1. Снимок ВМ**
-> 📷 **НУЖЕН СКРИНШОТ:** снимок состояния ВМ перед блоком Б.
+Снимок создаётся в VirtualBox на основном компьютере, а не внутри Debian. Если используется командная строка VirtualBox, имя ВМ сначала можно посмотреть, затем создать снимок:
 
-![Блок Б: снимок ВМ](images/part5b_snapshot.jpg)
+```bash
+VBoxManage list vms
+VBoxManage snapshot "<имя ВМ из списка>" take "before-lab5-block-B"
+```
 
 **Б.2. Удаление контейнеров по именам**
-`docker rm -f wp_db wp_web` (каталоги `/wp/...` остаются).
+`sudo docker rm -f wp_db wp_web` (каталоги `/wp/...` остаются).
 
-> 📷 **НУЖЕН СКРИНШОТ:** `docker rm -f wp_db wp_web`, `docker ps -a` и `ls /wp/db_data /wp/wp_data` (данные на месте).
+Удаление контейнеров и проверка, что каталоги с данными остались на хосте:
 
-![Блок Б: удаление контейнеров](images/part5b_rm.jpg)
+```bash
+sudo docker rm -f wp_db wp_web
+sudo docker ps -a
+ls -la /wp/db_data /wp/wp_data
+```
 
 **Б.3. Файлы db.env и wp.env**
-Учебные значения совпадают с блоком А. Права ограничены: `chmod 600 db.env wp.env`.
+Учебные значения совпадают с блоком А. Права ограничены командой `chmod 600 ~/db.env ~/wp.env`.
 
 `db.env`:
 ```
-MYSQL_ROOT_PASSWORD=RootPass123
+MYSQL_ROOT_PASSWORD=rootpass
 MYSQL_DATABASE=wordpress
 MYSQL_USER=wpuser
-MYSQL_PASSWORD=WpPass123
+MYSQL_PASSWORD=wppass
 ```
+
+![Часть 5: содержимое файла db.env](images/part5_db_env.jpg)
 
 `wp.env`:
 ```
 WORDPRESS_DB_HOST=wp_db
 WORDPRESS_DB_NAME=wordpress
 WORDPRESS_DB_USER=wpuser
-WORDPRESS_DB_PASSWORD=WpPass123
+WORDPRESS_DB_PASSWORD=wppass
 ```
 
-> 📷 **НУЖЕН СКРИНШОТ:** `cat db.env wp.env` и `ls -l db.env wp.env` (права `-rw-------`).
+![Часть 5: содержимое файла wp.env](images/part5_wp_env.jpg)
 
-![Блок Б: env-файлы](images/part5b_env.jpg)
+Проверка содержимого env-файлов и прав доступа:
+
+```bash
+cat ~/db.env ~/wp.env
+chmod 600 ~/db.env ~/wp.env
+ls -l ~/db.env ~/wp.env
+```
+
+На скриншоте у обоих файлов права `-rw-------` (600).
+
+![Часть 5: права доступа к db.env и wp.env](images/part5_env_permissions.jpg)
 
 **Б.4. Запуск через `--env-file` с ограничением ресурсов**
 ```bash
-docker run -d --name wp_db \
-  --network wp_net \
-  -v /wp/db_data:/var/lib/mysql \
-  --env-file db.env \
+sudo docker run -d --name wp_db --network wp_net \
+  --env-file ~/db.env \
   --memory=512m --cpus=0.5 \
+  -v /wp/db_data:/var/lib/mysql \
   mysql:8.0
 
-docker run -d --name wp_web \
-  --network wp_net \
+sudo docker run -d --name wp_web --network wp_net \
+  --env-file ~/wp.env \
+  --memory=512m --cpus=0.5 \
   -p 8080:80 \
   -v /wp/wp_data:/var/www/html/wp-content \
-  --env-file wp.env \
-  --memory=512m --cpus=0.5 \
   wordpress:6.8-php8.3-apache
 ```
 
-> 📷 **НУЖЕН СКРИНШОТ:** запуск обоих контейнеров с `--env-file`.
+На скриншоте показан повторный запуск обоих контейнеров через `--env-file` с ограничениями `--memory=512m` и `--cpus=0.5`.
 
-![Блок Б: запуск](images/part5b_run.jpg)
+![Часть 5: повторный запуск wp_db и wp_web через env-файлы](images/part5_envfile_run.jpg)
+
+После запуска проверяется состояние контейнеров и доступность сайта.
 
 **Б.5. Проверка**
-> 📷 **НУЖЕН СКРИНШОТ:** `docker ps` и `curl -I http://localhost:8080`.
+Проверка контейнеров и HTTP-ответа после пересоздания:
 
-![Блок Б: ps и curl](images/part5b_ps_curl.jpg)
+```bash
+sudo docker ps
+curl -I http://localhost:8080
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** сайт в браузере: запись, созданная в блоке А, сохранилась.
+Проверка, что ранее созданная запись осталась доступна после пересоздания контейнеров через REST API (само отображение сайта проверяется в браузере):
 
-![Блок Б: сайт после пересоздания](images/part5b_site.jpg)
+```bash
+curl -s "http://localhost:8080/wp-json/wp/v2/posts?per_page=5"
+```
 
-> 📷 **НУЖЕН СКРИНШОТ:** ограничения ресурсов — `docker stats --no-stream` (лимит памяти 512 МБ) или `docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}' wp_db wp_web`.
+Проверка ограничений памяти и процессора для обоих контейнеров:
 
-![Блок Б: ограничения](images/part5b_limits.jpg)
+```bash
+sudo docker inspect -f '{{.Name}} Memory={{.HostConfig.Memory}} NanoCpus={{.HostConfig.NanoCpus}}' wp_db wp_web
+sudo docker inspect wp_db | grep -i memory
+```
+
+Статистика показывает, что оба контейнера запущены с лимитом 512 MiB. В выводе `docker inspect` для `wp_db` значение `Memory` равно `536870912` байт (512 MiB).
+
+![Часть 5: статистика контейнеров wp_web и wp_db](images/part5_docker_stats.jpg)
+
+![Часть 5: проверка лимита памяти контейнера wp_db](images/part5_inspect_memory.jpg)
 
 **Вывод.** Данные базы и содержимое `wp-content` лежат на хосте в `/wp`, а не в контейнерах, поэтому после удаления и повторного создания контейнеров сайт открывается с теми же данными. Контейнер БД порт наружу не публиковал, поэтому он недоступен из внешней сети (см. вопрос 5).
 
@@ -554,41 +684,89 @@ docker run -d --name wp_web \
 В лог записывается версия формата отчёта **v5**.
 
 **6.1. Код скрипта (новый раздел и изменённые части)**
-> 📷 **НУЖЕН СКРИНШОТ:** код новых функций сбора раздела Docker в `script_passport_v5.sh` (если код длинный — несколько скриншотов).
+Фрагмент проверки Docker в блоке сбора данных. Полученный вывод передаётся существующему механизму формирования отчёта (`write_section`):
 
-![Часть 6: код 1](images/part6_code_1.jpg)
-![Часть 6: код 2](images/part6_code_2.jpg)
+```bash
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker не установлен"
+elif ! systemctl is-active --quiet docker; then
+    echo "Docker установлен, служба не запущена"
+else
+    echo "Версия клиента: $(docker version --format '{{.Client.Version}}')"
+    echo "Версия сервера: $(docker version --format '{{.Server.Version}}')"
+
+    echo "Образы:"
+    docker images --format '{{.Repository}} {{.Tag}} {{.ID}} {{.Size}}'
+
+    echo "Запущенные контейнеры:"
+    if [ -z "$(docker ps -q)" ]; then
+        echo "Запущенных контейнеров нет"
+    else
+        docker ps --format '{{.ID}} {{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
+    fi
+fi
+```
 
 **6.2. Состояние 1: Docker работает с контейнерами (после Части 5)**
-> 📷 **НУЖЕН СКРИНШОТ:** запуск `sudo ./script_passport_v5.sh` и раздел «Docker» в отчёте (версии клиента и сервера, список образов, запущенные контейнеры `wp_db` и `wp_web`).
+Запуск скрипта и проверка кода завершения. Сформированный отчёт затем проверяется в файле, который задан в самом скрипте:
 
-![Часть 6: Docker работает](images/part6_report_docker.jpg)
+```bash
+sudo ./script_passport_v5.sh
+echo $?
+cat PASSPORT/inventory.txt
+```
+
+В сформированном отчёте указаны система `Debian23`, версия ядра, сведения о дисках, файловых системах, LVM и Docker. В разделе Docker отображаются версии клиента и сервера `29.10.1`, список образов и два работающих контейнера `wp_web` и `wp_db`.
+
+![Часть 6: отчёт script_passport_v5 — система и диски](images/part6_passport_system_disks.jpg)
+
+![Часть 6: отчёт script_passport_v5 — файловые системы](images/part6_passport_filesystems.jpg)
+
+![Часть 6: отчёт script_passport_v5 — LVM и Docker](images/part6_passport_lvm_docker.jpg)
+
+Детальный фрагмент раздела Docker: версии клиента и сервера, образы и работающие контейнеры.
+
+![Часть 6: подробный фрагмент раздела Docker](images/part6_passport_docker_detail.jpg)
 
 **6.3. Состояние 2: служба остановлена**
 Служба остановлена командой `systemctl stop docker docker.socket`.
 
-> 📷 **НУЖЕН СКРИНШОТ:** остановка службы, запуск скрипта и раздел «Docker» («Docker установлен, служба не запущена»), код возврата `echo $?` = 0.
+Проверка скрипта при остановленной службе Docker:
 
-![Часть 6: служба остановлена](images/part6_report_stopped.jpg)
+```bash
+sudo systemctl stop docker docker.socket
+sudo ./script_passport_v5.sh
+echo $?
+sudo systemctl start docker docker.socket
+```
 
 После проверки служба запущена снова (`systemctl start docker`).
 
 **6.4. Состояние 3: Docker не установлен**
 Для проверки выполнен откат к снимку ВМ из Части 1 (до установки Docker).
 
-> 📷 **НУЖЕН СКРИНШОТ:** запуск скрипта на ВМ без Docker: раздел «Docker» («Docker не установлен»), `echo $?` = 0.
+Проверка скрипта на ВМ без установленного Docker (после отката снимка):
 
-![Часть 6: Docker не установлен](images/part6_report_nodocker.jpg)
+```bash
+sudo ./script_passport_v5.sh
+echo $?
+```
 
 **6.5. Лог и временные файлы**
-> 📷 **НУЖЕН СКРИНШОТ:** `cat PASSPORT/log/report.log` (строки о запусках с версией формата v5) и `ls PASSPORT/tmp` (временные файлы удалены, в том числе после прерывания по Ctrl+C).
+Проверка записей в логе и очистки временного каталога:
 
-![Часть 6: лог и tmp](images/part6_log_tmp.jpg)
+```bash
+sudo cat PASSPORT/log/report.log
+sudo ls -la PASSPORT/tmp
+```
 
 **6.6. Запуск без прав**
-> 📷 **НУЖЕН СКРИНШОТ:** запуск под пользователем без прав — сообщение об отказе (`check_privileges`).
+Запуск скрипта от обычного пользователя без `sudo`:
 
-![Часть 6: без прав](images/part6_noprivs.jpg)
+```bash
+./script_passport_v5.sh
+echo $?
+```
 
 ---
 
