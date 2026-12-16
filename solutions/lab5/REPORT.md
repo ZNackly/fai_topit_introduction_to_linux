@@ -851,7 +851,6 @@ echo "Log saved to: $LOG_FILE"
 
 ```bash
 sudo ./script_passport_v5.sh
-echo $?
 cat PASSPORT/inventory.txt
 ```
 
